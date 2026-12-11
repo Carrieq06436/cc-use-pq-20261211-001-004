@@ -3,7 +3,10 @@ import { get, query } from "./api.js";
 const labels = {
   observe: "线索登记",
   evidence: "证据补充",
+  investigate: "启动调查",
   assess: "调查结论",
+  ruleDispute: "争议认定",
+  factReview: "事实复核",
   fine: "行政处理",
   cost: "救援核算",
   recommend: "整改要求",

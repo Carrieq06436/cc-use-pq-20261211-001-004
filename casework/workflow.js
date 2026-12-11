@@ -5,6 +5,7 @@ import { clone } from "./state.js";
 import { freeze } from "./report.js";
 import { postReceipt } from "./financial.js";
 import { sourceReview } from "../intake/triage.js";
+import { disputeGate, normalizeFactDefs, prepareFactReview, prepareFinding } from "../intake/disputes.js";
 
 function actor(state, raw, capability) {
   const person = choose(departments, raw.actor, "办理部门");
@@ -35,6 +36,9 @@ function observation(state, raw) {
     stage: "signal",
     evidence: [evidence],
     evidenceSeal: null,
+    factDefs: normalizeFactDefs(raw.facts),
+    disputeFindings: [],
+    factReviews: [],
     investigation: null,
     assessment: null,
     fine: null,
@@ -76,16 +80,57 @@ function assess(state, raw) {
   const available = new Set(record.evidence.map((file) => file.id));
   for (const id of raw.evidenceIds) assertThat(available.has(id), "evidence", "调查引用了其他案卷的证据");
   const evidenceReview = sourceReview(record, raw.evidenceIds);
+  const gate = disputeGate(record);
+  assertThat(
+    raw.outcome !== "substantiated" || !gate.blocked,
+    "dispute",
+    "争议事实仍有未确认部分，已被独立材料支持的片段可以记录，但不能把整件当作已确认：" + gate.reasons.join("、"),
+    409,
+    { facts: gate.analysis.summary.blockingFactIds, reasons: gate.reasons },
+  );
   record.assessment = {
     department: item.name,
     outcome: raw.outcome,
     summary: text(raw.summary, "调查结论"),
     evidenceIds: evidenceReview.selected,
     evidenceReview,
+    dispute: record.factDefs.length ? { blocked: gate.blocked, ready: gate.analysis.summary.ready, scope: gate.analysis.scope } : null,
     seal: record.evidenceSeal,
     minute: raw.minute,
   };
   record.stage = raw.outcome === "substantiated" ? "dual" : "review";
+  return record;
+}
+function ruleDispute(state, raw) {
+  const item = actor(state, raw, "rule-dispute"),
+    record = getCase(state, raw.id);
+  assertThat(["signal", "investigating"].includes(record.stage), "stage", "调查确认后争议认定已随结论封印，不能再改写");
+  const prepared = prepareFinding(record, raw);
+  const finding = {
+    id: "DF" + String(record.disputeFindings.length + 1).padStart(3, "0"),
+    factId: prepared.fact.id,
+    conclusion: prepared.conclusion,
+    summary: prepared.summary,
+    decisions: prepared.decisions,
+    department: item.name,
+    actor: raw.actor,
+    minute: raw.minute,
+  };
+  record.disputeFindings.push(finding);
+  return record;
+}
+function factReview(state, raw) {
+  const item = actor(state, raw, "fact-review"),
+    record = getCase(state, raw.id);
+  const prepared = prepareFactReview(record, raw);
+  record.factReviews.push({
+    id: "FR" + String(record.factReviews.length + 1).padStart(3, "0"),
+    factId: prepared.factId,
+    summary: prepared.summary,
+    department: item.name,
+    actor: raw.actor,
+    minute: raw.minute,
+  });
   return record;
 }
 function fine(state, raw) {
@@ -210,6 +255,8 @@ const handlers = {
   evidence: addEvidence,
   investigate,
   assess,
+  ruleDispute,
+  factReview,
   fine,
   cost: rescue,
   recommend: recommendation,
@@ -236,6 +283,7 @@ export function apply(before, raw) {
     stage: record.stage,
     minute: raw.minute,
     actor: raw.actor,
+    factId: raw.factId ?? null,
     evidenceSeal: record.evidenceSeal,
     evidenceIds: record.evidence?.map((file) => file.id) ?? [],
     published: record.published?.name ?? null,

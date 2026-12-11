@@ -1,6 +1,7 @@
 import { seal } from "../intake/evidence.js";
 import { departments, stages } from "../intake/catalog.js";
 import { totals } from "./financial.js";
+import { disputeGate } from "../intake/disputes.js";
 
 function recordCheck(record) {
   const issues = [];
@@ -11,6 +12,7 @@ function recordCheck(record) {
   if (record.stage === "remedy" && (!record.fine || !record.rescue || !record.remedy)) issues.push("整改阶段缺少双责任或整改要求");
   if (record.stage === "closed" && !record.review) issues.push("闭环案卷缺少监督复核结论");
   if (record.assessment?.outcome === "substantiated" && (!record.fine || !record.rescue)) issues.push("属实案卷缺少双项责任核定");
+  if (record.assessment?.outcome === "substantiated" && disputeGate(record).blocked) issues.push("属实调查仍存在未确认的争议事实");
   return { id: record.id, ok: issues.length === 0, issues };
 }
 export function integrity(state) {

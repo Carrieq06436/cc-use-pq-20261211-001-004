@@ -1,6 +1,7 @@
 import { stages } from "../intake/catalog.js";
-import { choose, number } from "../intake/guards.js";
+import { assertThat, choose, number } from "../intake/guards.js";
 import { classifySignal } from "../intake/triage.js";
+import { analyzeDisputes, disputeBrief } from "../intake/disputes.js";
 
 function summary(record) {
   const fine = record.fine?.amount ?? null,
@@ -18,6 +19,7 @@ function summary(record) {
     concerns: classifySignal(record),
     evidenceCount: record.evidence.length,
     evidenceSeal: record.evidenceSeal,
+    disputeBrief: disputeBrief(record),
     assessment: record.assessment ? { ...record.assessment } : null,
     investigation: record.investigation ? { ...record.investigation } : null,
     fine: record.fine ? { ...record.fine, receipts: [...record.fine.receipts] } : null,
@@ -72,4 +74,36 @@ export function attachmentBody(state, id, evidenceId) {
         digest: file.digest,
       }
     : null;
+}
+export function disputesView(state, id) {
+  const record = choose(state.cases, id, "案卷");
+  return { id, revision: state.revision, minute: state.minute, stage: record.stage, ...analyzeDisputes(record) };
+}
+export function disputeMaterials(state, id, factId) {
+  const record = choose(state.cases, id, "案卷");
+  const analysis = analyzeDisputes(record),
+    fact = analysis.facts.find((item) => item.id === factId);
+  assertThat(fact, "fact", "找不到对应的争议事实", 404);
+  const wanted = new Set(fact.claims.map((claim) => claim.evidenceId));
+  return {
+    id,
+    factId,
+    title: fact.title,
+    status: fact.status,
+    items: record.evidence
+      .filter((file) => wanted.has(file.id))
+      .map((file) => ({
+        id: file.id,
+        name: file.name,
+        kind: file.kind,
+        author: file.author,
+        created: file.created,
+        digest: file.digest,
+        ref: file.ref ?? null,
+        lineageKey: file.lineageKey || "ev:" + file.id,
+        originRef: file.originRef ?? null,
+        obsKey: file.obsKey ?? null,
+        body: file.body,
+      })),
+  };
 }

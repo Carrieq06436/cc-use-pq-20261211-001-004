@@ -14,7 +14,20 @@ function chooseEvidence(record) {
   }
   return wrap;
 }
-function work(record, revision, now, send) {
+function disputeConsole(record, revision, now, signal) {
+  const host = el("div", { "data-dispute-console": record.id, class: "dispute-host" });
+  if (record.disputeBrief?.hasFacts) {
+    const note = el("p", { class: "muted" }, "争议事实与来源归属加载中…");
+    host.append(note);
+    import("./disputes.js")
+      .then(({ mountDisputes }) => mountDisputes(host, { id: record.id, signal, actor: "county", revision, now }))
+      .catch((error) => host.replaceChildren(status(error.message, true)));
+  } else {
+    host.append(status("本案没有登记争议事实，按证据引用核对即可。"));
+  }
+  return host;
+}
+function work(record, revision, now, send, signal) {
   const actions = [];
   if (["signal", "investigating"].includes(record.stage))
     actions.push(
@@ -162,6 +175,7 @@ function work(record, revision, now, send) {
     el("p", {}, record.summary),
     record.assessment &&
       el("p", {}, "调查：" + record.assessment.outcome + " · " + record.assessment.summary),
+    disputeConsole(record, revision, now, signal),
     ...actions,
   );
 }
@@ -194,7 +208,7 @@ export async function show(root, signal) {
           open.addEventListener("click", async () => {
             const full = await get("case?id=" + row.id, { signal });
             if (!signal.aborted)
-              content.append(work(full, cases.revision, cases.minute, sender.send));
+              content.append(work(full, cases.revision, cases.minute, sender.send, signal));
           });
           return [
             row.id,

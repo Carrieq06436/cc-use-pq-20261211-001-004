@@ -10,6 +10,8 @@ import { dashboard, exportDashboard, published, trend } from "./report.js";
 import { integrity, stageMovement } from "./integrity.js";
 import { search } from "./search.js";
 import { reconcile } from "./reconciliation.js";
+import { disputesView, disputeMaterials } from "./projections.js";
+import { seedLedger } from "./seed.js";
 
 function send(res, value, status = 200, type = "application/json", headers = {}) {
   res.writeHead(status, {
@@ -48,8 +50,9 @@ function integerParam(params, name) {
 function safePath(path) {
   return /^\/js\/[a-zA-Z0-9_-]+\.js$/.test(path);
 }
-export function createApp(webRoot, dbPath = ":memory:") {
+export function createApp(webRoot, dbPath = ":memory:", options = {}) {
   const store = openLedger(dbPath);
+  if (options.seed) seedLedger(store);
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost"),
@@ -96,6 +99,9 @@ export function createApp(webRoot, dbPath = ":memory:") {
         });
       if (path === "/api/events") return send(res, { revision: state.revision, events: state.events });
       if (path === "/api/case") return send(res, detail(state, p.get("id")));
+      if (path === "/api/disputes") return send(res, disputesView(state, p.get("id")));
+      if (path === "/api/dispute-materials")
+        return send(res, disputeMaterials(state, p.get("id"), p.get("fact")));
       if (path === "/api/evidence")
         return send(
           res,
@@ -146,6 +152,6 @@ export function createApp(webRoot, dbPath = ":memory:") {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const database = resolve(process.env.MOUNTAIN_DB ?? "var/mountain.sqlite");
   await mkdir(dirname(database), { recursive: true });
-  const server = createApp(resolve(process.env.MOUNTAIN_WEB ?? "dist/split"), database);
+  const server = createApp(resolve(process.env.MOUNTAIN_WEB ?? "dist/split"), database, { seed: true });
   server.listen(Number(process.env.PORT ?? 4200), "127.0.0.1", () => console.log("山域治理联办台 " + server.address().port));
 }

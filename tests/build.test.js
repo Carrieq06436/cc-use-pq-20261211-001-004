@@ -27,6 +27,14 @@ test("Rollup 构建清单中的首次依赖确实不含其它岗位与重型明�
   }
   assert.equal(built.single.chunks.length, 1);
   assert.ok(built.split.initial.bytes < built.single.initial.bytes * 0.72);
+  // 移动 Chromium 首屏与案卷摘要脚本正文均须留在 14 KiB 预算内；争议办理为延迟块。
+  assert.ok(built.split.initial.bytes <= 14 * 1024, "首屏入口脚本超过 14 KiB");
+  for (const item of built.split.chunks)
+    assert.ok(item.bytes <= 14 * 1024, item.path + " 脚本正文 " + item.bytes + " 字节超过 14 KiB");
+  const summaryChunk = built.split.chunks.find((row) => row.modules.includes("portal/case-detail.js"));
+  const disputeChunk = built.split.chunks.find((row) => row.modules.includes("portal/disputes.js"));
+  assert.ok(summaryChunk && summaryChunk.bytes <= 14 * 1024);
+  assert.ok(disputeChunk && disputeChunk.bytes <= 14 * 1024);
   for (const mode of [built.split, built.single]) {
     const path = join(dir, mode.mode);
     assert.ok(

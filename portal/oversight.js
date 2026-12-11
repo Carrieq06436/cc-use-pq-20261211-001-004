@@ -1,5 +1,21 @@
-import { button, el, field, form, input, metrics, panel, status, table, minute } from "./ui.js";
+import { button, el, field, form, input, link, metrics, panel, status, table, minute } from "./ui.js";
 import { get, submitter } from "./api.js";
+
+function factReviewPanel(row, revision, now, send, signal) {
+  const host = el("div", { "data-fact-review-host": row.id });
+  import("./disputes.js")
+    .then(({ factReviewForm }) => {
+      if (signal.aborted) return;
+      host.append(factReviewForm({ id: row.id, facts: row.disputeBrief.facts, revision, now, send }));
+    })
+    .catch((error) => host.append(status(error.message, true)));
+  return panel(
+    el("h3", {}, row.id + " · " + row.point + " · 现场事实复核"),
+    el("p", { class: "muted" }, row.disputeBrief.scope.text),
+    el("p", {}, link("打开案卷争议段，按先后核对材料与认定", "/case?id=" + row.id + "#disputes")),
+    host,
+  );
+}
 
 function reviewAction(record, revision, now, send) {
   const rows = [];
@@ -122,6 +138,7 @@ export async function show(root, signal) {
     const [cases, dashboard] = await Promise.all([get("cases", { signal }), get("dashboard", { signal })]);
     if (signal.aborted || serial !== generation) return;
     const queue = cases.cases.filter((row) => ["dual", "remedy", "review", "closed"].includes(row.stage));
+    const disputeQueue = cases.cases.filter((row) => row.disputeBrief?.hasFacts);
     content.replaceChildren(
       metrics([
         ["待监督", queue.filter((row) => row.stage !== "closed").length],
@@ -130,6 +147,11 @@ export async function show(root, signal) {
         ["救援费用合计", dashboard.dual.rescue],
       ]),
       freezeForm(dashboard, sender.send),
+      panel(
+        el("h2", {}, "现场事实复核"),
+        el("p", { class: "muted" }, "监管岗可对争议事实提出复核；打开案卷争议段可按材料形成、认定与复核的先后顺序核对。"),
+        ...disputeQueue.map((row) => factReviewPanel(row, cases.revision, cases.minute, sender.send, signal)),
+      ),
       ...queue.map((row) => reviewAction(row, cases.revision, cases.minute, sender.send)),
       table(
         "整改逾期",

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { assertThat, text } from "./guards.js";
+import { normalizeClaims, optionalKey, optionalRef } from "./disputes.js";
 
 export const hash = (value) => createHash("sha256").update(value).digest("hex");
 export function attachment(raw, sequence) {
@@ -16,6 +17,11 @@ export function attachment(raw, sequence) {
     created: raw.minute,
     author: raw.actor,
     source: raw.source ?? "现场记录",
+    ref: optionalRef(raw.ref, "原记录编号"),
+    lineageKey: optionalKey(raw.lineageKey, "来源谱系键"),
+    originRef: optionalRef(raw.originRef, "转述原记录编号"),
+    obsKey: optionalKey(raw.obsKey, "同一观察簇键"),
+    claims: normalizeClaims(raw.claims),
   };
 }
 export function seal(record) {

@@ -2,12 +2,12 @@ export const departments = {
   ranger: { name: "山域巡护", can: ["observe", "evidence"] },
   county: {
     name: "属地执法",
-    can: ["assess", "evidence", "fine", "remedy", "collect-fine"],
+    can: ["assess", "evidence", "rule-dispute", "fine", "remedy", "collect-fine"],
   },
-  rescue: { name: "救援核算", can: ["cost", "collect-rescue"] },
+  rescue: { name: "救援核算", can: ["cost", "evidence", "collect-rescue"] },
   oversight: {
     name: "公益监督",
-    can: ["recommend", "verify", "close", "publish"],
+    can: ["recommend", "verify", "close", "publish", "fact-review"],
   },
 };
 export const stages = {
@@ -23,6 +23,8 @@ export const actions = {
   evidence: "补充证据",
   investigate: "启动调查",
   assess: "确认调查",
+  ruleDispute: "争议事实认定",
+  factReview: "现场事实复核",
   fine: "核定行政处理",
   cost: "核定救援费用",
   recommend: "发出整改要求",

@@ -8,7 +8,9 @@
     "test": "node --test tests/*.test.js",
     "build": "node lab/build.js",
     "start": "node casework/server.js",
-    "acceptance": "node tests/browser.acceptance.js"
+    "seed": "node casework/seed.js",
+    "acceptance": "node tests/browser.acceptance.js",
+    "acceptance:dispute": "node tests/dispute.acceptance.js"
   },
   "dependencies": { "rollup": "3.29.5", "playwright-core": "1.56.0" }
 }
